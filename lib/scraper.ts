@@ -18,39 +18,39 @@ export async function scrapeDealerPrices(): Promise<MetalPrices> {
 
   const silverEagle =
     parseFloat(
-      $("span.obnovi[class*='cat2-547']")
+      $("span[class*='cat2-547']")
         .text()
         .replace(/[^0-9.]/g, ""),
     ) || 0;
   const silverCanadian =
     parseFloat(
-      $("span.obnovi[class*='cat2-515']")
+      $("span[class*='cat2-515']")
         .text()
         .replace(/[^0-9.]/g, ""),
     ) || 0;
   const silverAussie =
     parseFloat(
-      $("span.obnovi[class*='cat2-516']")
+      $("span[class*='cat2-516']")
         .text()
         .replace(/[^0-9.]/g, ""),
     ) || 0;
   const silverBritannia =
     parseFloat(
-      $("span.obnovi[class*='cat2-711']")
+      $("span[class*='cat2-711']")
         .text()
         .replace(/[^0-9.]/g, ""),
     ) || 0;
 
   let silverLunarHorse =
     parseFloat(
-      $("span.obnovi[class*='cat2-599']")
+      $("span[class*='cat2-599']")
         .text()
         .replace(/[^0-9.]/g, ""),
     ) || 0;
 
   const silverLibertad =
     parseFloat(
-      $("span.obnovi[class*='cat2-548']")
+      $("span[class*='cat2-548']")
         .text()
         .replace(/[^0-9.]/g, ""),
     ) || 0;
