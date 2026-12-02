@@ -73,13 +73,13 @@ export async function scrapeDealerPrices(): Promise<MetalPrices> {
 
     html = await res.text();
     $ = cheerio.load(html);
-
+          
     silverLunarHorse =
       parseFloat(
         $("span.product-poster__table-label.product-poster__table-label--2")
           .text()
-          .trim()
-          .split("\n")[2]
+          // .trim()
+          // .split("\n")[2]
           .trim()
           .replace(",", ".")
           .replace(/[^\d.]/g, ""),
@@ -133,7 +133,7 @@ export async function scrapeDealerPrices(): Promise<MetalPrices> {
 
   const kinebar10giGold =
     parseFloat(
-      $("span.type-outer.obnovi.cat2E-238")
+      $("span.cat2-238")
         .text()
         .replace(/[^0-9.]/g, ""),
     ) || 0;
