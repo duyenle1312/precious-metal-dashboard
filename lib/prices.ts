@@ -1,13 +1,13 @@
-import { scrapeDealerPrices } from "./scraper";
-import { getCachedPrices, setCachedPrices, MetalPrices } from "./cache";
+import { getCachedPrices, setCachedPrices, type PriceSnapshot } from "./cache";
+import { scrapeBestOffers } from "./scraper";
 
-export async function getPrices(): Promise<{ prices: MetalPrices; source: string }> {
+export async function getPrices(): Promise<PriceSnapshot> {
   const cached = getCachedPrices();
-  if (cached) {
-    return { prices: cached, source: "cache" };
-  }
+  if (cached) return cached;
 
-  const freshPrices = await scrapeDealerPrices();
-  setCachedPrices(freshPrices);
-  return { prices: freshPrices, source: "scraped" };
+  const snapshot = { offers: await scrapeBestOffers(), updatedAt: Date.now() };
+
+  // Don't hold on to a snapshot with gaps: retry on the next visit instead.
+  if (Object.values(snapshot.offers).every(Boolean)) setCachedPrices(snapshot);
+  return snapshot;
 }

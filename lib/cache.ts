@@ -1,37 +1,15 @@
-type PriceCache = {
-  data: MetalPrices | null;
-  updatedAt: number;
-};
+import type { BestOffers } from "./scraper";
 
-export type MetalPrices = {
-  silverEagle: number;
-  silverCanadian: number;
-  silverAussie: number;
-  silverBritannia: number;
-  silverLunarHorse: number;
-  silverLibertad: number;
-  tavex1gGold: number;
-  kinebar10gGold: number;
-  gold?: number;
-  silver?: number;
-  platinum?: number;
-};
+export type PriceSnapshot = { offers: BestOffers; updatedAt: number };
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
-let cache: PriceCache = {
-  data: null,
-  updatedAt: 0,
-};
+let cache: PriceSnapshot | null = null;
 
 export function getCachedPrices() {
-  const isFresh = Date.now() - cache.updatedAt < TEN_MINUTES;
-  return isFresh ? cache.data : null;
+  return cache && Date.now() - cache.updatedAt < TEN_MINUTES ? cache : null;
 }
 
-export function setCachedPrices(data: MetalPrices) {
-  cache = {
-    data,
-    updatedAt: Date.now(),
-  };
+export function setCachedPrices(snapshot: PriceSnapshot) {
+  cache = snapshot;
 }

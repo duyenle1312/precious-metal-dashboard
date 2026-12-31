@@ -1,195 +1,89 @@
 import * as cheerio from "cheerio";
-import { MetalPrices } from "./cache";
+import { type Dealer, type Holding, HOLDINGS } from "./holdings";
 
-export async function scrapeDealerPrices(): Promise<MetalPrices> {
-  let res = await fetch("https://igold.bg/srebro", {
-    headers: {
-      "User-Agent": "Mozilla/5.0 Portfolio Tracker",
-    },
-    cache: "no-store",
-  });
+export type Offer = { dealer: Dealer; price: number; url: string };
 
-  if (!res.ok) {
-    throw new Error("Failed to fetch dealer prices");
-  }
+/** Highest offer per holding id; null when no dealer quoted a price. */
+export type BestOffers = Record<string, Offer | null>;
 
-  let html = await res.text();
-  let $ = cheerio.load(html);
+type PageReader = ($: cheerio.CheerioAPI) => number;
 
-  const silverEagle =
-    parseFloat(
-      $("span[class*='cat2-547']")
-        .text()
-        .replace(/[^0-9.]/g, ""),
-    ) || 0;
-  const silverCanadian =
-    parseFloat(
-      $("span[class*='cat2-515']")
-        .text()
-        .replace(/[^0-9.]/g, ""),
-    ) || 0;
-  const silverAussie =
-    parseFloat(
-      $("span[class*='cat2-516']")
-        .text()
-        .replace(/[^0-9.]/g, ""),
-    ) || 0;
-  const silverBritannia =
-    parseFloat(
-      $("span[class*='cat2-711']")
-        .text()
-        .replace(/[^0-9.]/g, ""),
-    ) || 0;
+// Handles "47.72", "47,92", "1 115,85" and "1,115.85".
+function parsePrice(text: string): number {
+  const normalized = text
+    .replace(/\s/g, "")
+    .replace(/[.,](?=\d{3}(?:\D|$))/g, "")
+    .replace(",", ".");
+  return parseFloat(normalized) || 0;
+}
 
-  let silverLunarHorse =
-    parseFloat(
-      $("span[class*='cat2-599']")
-        .text()
-        .replace(/[^0-9.]/g, ""),
-    ) || 0;
+function visibleText($: cheerio.CheerioAPI) {
+  $("script, style, noscript").remove();
+  return $("body").text().replace(/\s+/g, " ");
+}
 
-  const silverLibertad =
-    parseFloat(
-      $("span[class*='cat2-548']")
-        .text()
-        .replace(/[^0-9.]/g, ""),
-    ) || 0;
+function priceAfter(text: string, label: string): number {
+  const start = text.indexOf(label);
+  if (start === -1) return 0;
+  const match = text
+    .slice(start + label.length)
+    .match(/^:?\s*(\d[\d\s.,]*)€/);
+  return match ? parsePrice(match[1]) : 0;
+}
 
-  if (silverLunarHorse === 0) {
-    // Lunar Horse 2026
-    res = await fetch(
-      "https://tavex.bg/en/silver/1-oz-australian-lunar-year-of-the-horse-2026-silver-coin/",
-      {
-        headers: {
-          "User-Agent": "Mozilla/5.0 Portfolio Tracker",
-        },
-        cache: "no-store",
-      },
-    );
+// Prices are located by the text customers see, not by CSS class, because the
+// dealers rename their classes regularly.
+const READERS: Record<Dealer, PageReader> = {
+  igold: ($) => priceAfter(visibleText($), "Купуваме "),
 
-    if (!res.ok) {
-      throw new Error("Failed to fetch dealer prices");
-    }
+  // Tavex pages also quote related products, so anchor on this page's title.
+  Tavex: ($) => {
+    const title = $("h1").first().text().replace(/\s+/g, " ").trim();
+    return title ? priceAfter(visibleText($), `${title} We buy`) : 0;
+  },
 
-    html = await res.text();
-    $ = cheerio.load(html);
-          
-    silverLunarHorse =
-      parseFloat(
-        $("span.product-poster__table-label.product-poster__table-label--2")
-          .text()
-          // .trim()
-          // .split("\n")[2]
-          .trim()
-          .replace(",", ".")
-          .replace(/[^\d.]/g, ""),
-      ) || 0;
-  }
+  // topgold.bg shows a maintenance page as of Dec 2026, so its label could not
+  // be checked. This is the last selector known to work.
+  TopGold: ($) =>
+    parsePrice(
+      $(".dynamic-price-buy-869").first().text().replace(/[^\d.,]/g, ""),
+    ),
+};
 
-  // 1g gold Tavex
-  res = await fetch("https://tavex.bg/en/gold/1-gram-tavex-gold-bar/", {
-    headers: {
-      "User-Agent": "Mozilla/5.0 Portfolio Tracker",
-    },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch dealer prices");
-  }
-
-  html = await res.text();
-  $ = cheerio.load(html);
-
-  const tavex1gGold =
-    parseFloat(
-      $("span.product-poster__table-label.product-poster__table-label--2")
-        .text()
-        .trim()
-        .split("\n")[2]
-        .trim()
-        .replace(",", ".")
-        .replace(/[^\d.]/g, ""),
-    ) || 0;
-
-  // 10g gold Kinebar
-  res = await fetch(
-    "https://igold.bg", //
-    // "https://topgold.bg/product/10-grama-zlatno-kyulche-argor-heraeus-kinebar/",
-    {
-      headers: {
-        "User-Agent": "Mozilla/5.0 Portfolio Tracker",
-      },
+async function fetchOffer(dealer: Dealer, url: string): Promise<Offer | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0 Portfolio Tracker" },
       cache: "no-store",
-    },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const price = READERS[dealer](cheerio.load(await res.text()));
+    if (price > 0) return { dealer, price, url };
+    console.warn(`[scraper] No buy price from ${dealer}: ${url}`);
+  } catch (error) {
+    console.warn(`[scraper] ${dealer} failed: ${url}`, error);
+  }
+  return null;
+}
+
+async function findBestOffer({ pages }: Holding): Promise<Offer | null> {
+  const offers = await Promise.all(
+    Object.entries(pages).map(([dealer, url]) =>
+      fetchOffer(dealer as Dealer, url),
+    ),
   );
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch dealer prices");
-  }
-
-  html = await res.text();
-  $ = cheerio.load(html);
-
-  const kinebar10giGold =
-    parseFloat(
-      $("span.cat2-238")
-        .text()
-        .replace(/[^0-9.]/g, ""),
-    ) || 0;
-
-    res = await fetch(
-    // "https://igold.bg", //
-    "https://topgold.bg/product/10-grama-zlatno-kyulche-argor-heraeus-kinebar/",
-    {
-      headers: {
-        "User-Agent": "Mozilla/5.0 Portfolio Tracker",
-      },
-      cache: "no-store",
-    },
+  return offers.reduce(
+    (best, offer) => (offer && offer.price > (best?.price ?? 0) ? offer : best),
+    null,
   );
+}
 
-  if (!res.ok) {
-    throw new Error("Failed to fetch dealer prices");
-  }
-
-  html = await res.text();
-  $ = cheerio.load(html);
-
-  const kinebar10gTopGold =
-    parseFloat(
-      $("span.woocommerce-Price-amount.amount.dynamic-price-buy-869")
-        .text()
-        .trim()
-        .replace(",", ".")
-        .replace(/[^\d.]/g, ""),
-    ) || 0;
-
-    const kinebar10gGold = kinebar10giGold > kinebar10gTopGold ? kinebar10giGold : kinebar10gTopGold;
-
-  if (
-    [
-      silverEagle,
-      silverCanadian,
-      silverAussie,
-      silverBritannia,
-      silverLunarHorse,
-      silverLibertad,
-      tavex1gGold,
-    ].some(isNaN)
-  ) {
-    throw new Error("Invalid scraped prices");
-  }
-
-  return {
-    silverEagle,
-    silverCanadian,
-    silverAussie,
-    silverBritannia,
-    silverLunarHorse,
-    silverLibertad,
-
-    tavex1gGold,
-    kinebar10gGold,
-  };
+export async function scrapeBestOffers(): Promise<BestOffers> {
+  return Object.fromEntries(
+    await Promise.all(
+      HOLDINGS.map(async (h) => [h.id, await findBestOffer(h)] as const),
+    ),
+  );
 }

@@ -1,36 +1,27 @@
-import { MetalPrices } from "./cache";
+import { type Holding, HOLDINGS, PURCHASE_COST } from "./holdings";
+import type { BestOffers, Offer } from "./scraper";
 
-const portfolio = {
-  gold: 1,
-  silver: 1,
-};
+export type ValuedHolding = Holding & { offer: Offer | null; value: number };
 
-export function calculatePortfolioValue(prices: MetalPrices) {
-  const silver =
-    prices.silverEagle * 2 +
-    prices.silverCanadian * 2 +
-    prices.silverAussie +
-    prices.silverBritannia +
-    prices.silverLunarHorse +
-    prices.silverLibertad;
+const sum = (items: ValuedHolding[]) =>
+  items.reduce((total, item) => total + item.value, 0);
 
-  const gold = prices.tavex1gGold + prices.kinebar10gGold;
+export function valuePortfolio(offers: BestOffers) {
+  const items: ValuedHolding[] = HOLDINGS.map((holding) => {
+    const offer = offers[holding.id] ?? null;
+    return { ...holding, offer, value: (offer?.price ?? 0) * holding.quantity };
+  });
+
+  const gold = items.filter((item) => item.metal === "gold");
+  const silver = items.filter((item) => item.metal === "silver");
+  const total = sum(items);
 
   return {
-    silverEagle: portfolio.silver * (prices.silverEagle || 0),
-    silverCanadian: portfolio.silver * (prices.silverCanadian || 0),
-    silverAussie: portfolio.silver * (prices.silverAussie || 0),
-    silverBritannia: portfolio.silver * (prices.silverBritannia || 0),
-    silverLunarHorse: portfolio.silver * (prices.silverLunarHorse || 0),
-    silverLibertad: portfolio.silver * (prices.silverLibertad || 0),
-
-    tavex1gGold: prices.tavex1gGold || 0,
-    kinebar10gGold: prices.kinebar10gGold || 0,
-
-    gold: gold,
-
-    silver: silver,
-
-    total: gold + silver,
+    gold: { items: gold, value: sum(gold) },
+    silver: { items: silver, value: sum(silver) },
+    total,
+    cost: PURCHASE_COST,
+    gain: total - PURCHASE_COST,
+    missing: items.filter((item) => !item.offer).map((item) => item.name),
   };
 }
