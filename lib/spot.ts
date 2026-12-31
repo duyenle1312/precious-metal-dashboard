@@ -1,4 +1,11 @@
-export const GOLD_RANGES = {
+export const METALS = {
+  gold: { name: "Gold", symbol: "XAU" },
+  silver: { name: "Silver", symbol: "XAG" },
+} as const;
+
+export type Metal = keyof typeof METALS;
+
+export const RANGES = {
   "24H": { days: 1, interval: "PT5M", label: "past 24 hours" },
   "1W": { days: 7, interval: "PT1H", label: "past week" },
   "1M": { days: 30, interval: "PT6H", label: "past month" },
@@ -8,19 +15,24 @@ export const GOLD_RANGES = {
   "10Y": { days: 3652, interval: "P1M", label: "past 10 years" },
 } as const;
 
-export type GoldRange = keyof typeof GOLD_RANGES;
+export type Range = keyof typeof RANGES;
 
 /** Mid-market spot price of one troy ounce, in euro. */
-export type GoldPoint = { time: number; price: number };
+export type SpotPoint = { time: number; price: number };
 
-export type GoldPrice = {
-  range: GoldRange;
+export type SpotPrice = {
+  metal: Metal;
+  range: Range;
   /** Oldest first; the last point is the current price. */
-  points: GoldPoint[];
+  points: SpotPoint[];
   /** False when the last quote is old, i.e. the market is closed. */
   live: boolean;
 };
 
-export function isGoldRange(value: string | null): value is GoldRange {
-  return value !== null && Object.hasOwn(GOLD_RANGES, value);
+export function isMetal(value: string | null): value is Metal {
+  return value !== null && Object.hasOwn(METALS, value);
+}
+
+export function isRange(value: string | null): value is Range {
+  return value !== null && Object.hasOwn(RANGES, value);
 }

@@ -1,9 +1,9 @@
 import { connection } from "next/server";
-import { GoldPriceCard } from "@/components/gold-price-card";
+import { SpotPriceCard } from "@/components/spot-price-card";
 import { TurnablePiece } from "@/components/turnable-piece";
-import { getGoldPrice } from "@/lib/gold-price";
 import { type ValuedHolding, valuePortfolio } from "@/lib/portfolio";
 import { getPrices } from "@/lib/prices";
+import { getSpotPrice } from "@/lib/spot-price";
 
 const euro = new Intl.NumberFormat("en-IE", {
   style: "currency",
@@ -23,10 +23,10 @@ const checkedAt = new Intl.DateTimeFormat("en-GB", {
 
 export default async function Dashboard() {
   await connection(); // Always render with live prices, never at build time.
-  const [{ offers, updatedAt }, goldPrice] = await Promise.all([
+  const [{ offers, updatedAt }, spotPrice] = await Promise.all([
     getPrices(),
-    getGoldPrice("24H").catch((error) => {
-      console.warn("[gold] Price unavailable", error);
+    getSpotPrice("gold", "24H").catch((error) => {
+      console.warn("[spot] Price unavailable", error);
       return null;
     }),
   ]);
@@ -64,7 +64,7 @@ export default async function Dashboard() {
       </header>
 
       <div className="mt-10">
-        <GoldPriceCard initial={goldPrice} />
+        <SpotPriceCard initial={spotPrice} />
       </div>
 
       <MetalSection title="Gold" {...gold} columns="sm:grid-cols-2" />
@@ -77,7 +77,7 @@ export default async function Dashboard() {
       <footer className="mt-14 border-t border-hairline pt-6 text-sm text-ink-soft">
         Drag a piece to turn it, or click to flip it over. Each one shows the
         highest price a dealer will pay you for it. Checked{" "}
-        {checkedAt.format(updatedAt)}. Live gold price
+        {checkedAt.format(updatedAt)}. Live metal prices
         from Tavex. Photos from igold and Tavex.
       </footer>
     </main>

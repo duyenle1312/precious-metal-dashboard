@@ -7,15 +7,18 @@ import {
   useState,
 } from "react";
 import {
-  GOLD_RANGES,
-  type GoldPoint,
-  type GoldPrice,
-  type GoldRange,
-} from "@/lib/gold-ranges";
+  type Metal,
+  METALS,
+  type Range,
+  RANGES,
+  type SpotPoint,
+  type SpotPrice,
+} from "@/lib/spot";
 import { cn } from "@/lib/utils";
 
 const REFRESH_MS = 30_000;
-const RANGES = Object.keys(GOLD_RANGES) as GoldRange[];
+const METAL_OPTIONS = Object.keys(METALS) as Metal[];
+const RANGE_OPTIONS = Object.keys(RANGES) as Range[];
 
 const euro = new Intl.NumberFormat("en-IE", {
   style: "currency",
@@ -32,7 +35,6 @@ const signedPercent = new Intl.NumberFormat("en-IE", {
   maximumFractionDigits: 2,
   signDisplay: "exceptZero",
 });
-const wholeNumber = new Intl.NumberFormat("en-IE");
 
 const dateFormat = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "Europe/Sofia" });
@@ -41,22 +43,32 @@ const dayMonth = dateFormat({ day: "numeric", month: "short" });
 const monthYear = dateFormat({ month: "short", year: "numeric" });
 const fullDate = dateFormat({ day: "numeric", month: "short", year: "numeric" });
 
-function axisLabel(range: GoldRange, time: number) {
+function axisLabel(range: Range, time: number) {
   if (range === "24H") return clock.format(time);
   if (range === "1Y" || range === "10Y") return monthYear.format(time);
   return dayMonth.format(time);
 }
 
-function pointLabel(range: GoldRange, time: number) {
+function pointLabel(range: Range, time: number) {
   const date = fullDate.format(time);
-  return GOLD_RANGES[range].days <= 30 ? `${date}, ${clock.format(time)}` : date;
+  return RANGES[range].days <= 30 ? `${date}, ${clock.format(time)}` : date;
 }
 
-export function GoldPriceCard({ initial }: { initial: GoldPrice | null }) {
-  const [range, setRange] = useState<GoldRange>("24H");
+const STYLES: Record<Metal, { line: string; fill: string }> = {
+  gold: { line: "#b08a3e", fill: "#dcb765" },
+  silver: { line: "#7b848d", fill: "#aeb7c0" },
+};
+
+export function SpotPriceCard({ initial }: { initial: SpotPrice | null }) {
+  const [metal, setMetal] = useState<Metal>("gold");
+  const [range, setRange] = useState<Range>("24H");
   const [data, setData] = useState(initial);
-  const [failed, setFailed] = useState(initial === null);
-  const loadedRange = data?.range;
+  const selection = `${metal} ${range}`;
+  const loaded = data && `${data.metal} ${data.range}`;
+  const isLoaded = loaded === selection;
+  /** The selection whose latest request failed, if any. */
+  const [failure, setFailure] = useState(initial ? null : selection);
+  const failed = failure === selection;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,20 +76,20 @@ export function GoldPriceCard({ initial }: { initial: GoldPrice | null }) {
     async function refresh() {
       if (document.hidden) return;
       try {
-        const res = await fetch(`/api/gold?range=${range}`, {
+        const res = await fetch(`/api/spot?metal=${metal}&range=${range}`, {
           signal: controller.signal,
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const next: GoldPrice = await res.json();
+        const next: SpotPrice = await res.json();
         if (controller.signal.aborted) return;
         setData(next);
-        setFailed(false);
+        setFailure(null);
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted) setFailure(`${metal} ${range}`);
       }
     }
 
-    if (loadedRange !== range) refresh();
+    if (!isLoaded) refresh();
     const timer = setInterval(refresh, REFRESH_MS);
     document.addEventListener("visibilitychange", refresh);
     return () => {
@@ -85,70 +97,58 @@ export function GoldPriceCard({ initial }: { initial: GoldPrice | null }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [range, loadedRange]);
+  }, [metal, range, isLoaded]);
 
-  const first = data?.points[0];
-  const latest = data?.points.at(-1);
-  const change = first && latest ? latest.price - first.price : 0;
+  // While a new selection loads, the previous chart stays up, dimmed. If it
+  // fails, say so instead of leaving the wrong chart on screen.
+  const shown = failed && !isLoaded ? null : data;
 
   return (
     <section
-      aria-labelledby="gold-price"
+      aria-labelledby="spot-price"
       className="rounded-2xl border border-hairline bg-white p-5 shadow-[0_10px_28px_-18px_rgb(60_52_40/0.35)] sm:p-6"
     >
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id="gold-price" className="font-display text-3xl font-medium">
-          Gold price
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="spot-price" className="font-display text-3xl font-medium">
+          {METALS[shown?.metal ?? metal].name} price
         </h2>
-        {latest && (
-          <p className="flex items-center gap-2 text-sm text-ink-soft">
-            {data?.live && !failed && (
-              <span aria-hidden className="size-2 rounded-full bg-gain" />
-            )}
-            {failed ? "Not updating" : data?.live ? "Live" : "Market closed"},{" "}
-            {data?.live && !failed
-              ? clock.format(latest.time)
-              : `last price ${dayMonth.format(latest.time)}, ${clock.format(latest.time)}`}
-          </p>
-        )}
-      </div>
-
-      {data && first && latest ? (
-        <>
-          <p className="text-sm text-ink-soft">Per troy ounce</p>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
-            <span className="text-3xl font-semibold">
-              {euro.format(latest.price)}
-            </span>
-            <span
+        <div
+          role="group"
+          aria-label="Metal"
+          className="flex rounded-full bg-[#f6f3ec] p-1"
+        >
+          {METAL_OPTIONS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === metal}
+              onClick={() => setMetal(option)}
               className={cn(
-                "font-medium",
-                change >= 0 ? "text-gain" : "text-loss",
+                "cursor-pointer rounded-full px-3 py-1 text-sm font-medium transition-colors sm:px-4",
+                option === metal
+                  ? "bg-white shadow-sm"
+                  : "text-ink-soft hover:text-foreground",
               )}
             >
-              {signedEuro.format(change)} (
-              {signedPercent.format(change / first.price)})
-            </span>
-            <span className="text-sm text-ink-soft">
-              {GOLD_RANGES[data.range].label}
-            </span>
-          </p>
-          <div
-            className={cn(
-              "transition-opacity",
-              data.range !== range && !failed && "opacity-50",
-            )}
-          >
-            <PriceChart
-              key={data.range}
-              range={data.range}
-              points={data.points}
-            />
-          </div>
-        </>
+              {METALS[option].name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {shown ? (
+        <div
+          className={cn(
+            "transition-opacity",
+            !isLoaded && "opacity-50",
+          )}
+        >
+          <PriceSummary data={shown} failed={failed} />
+          <PriceChart key={loaded} data={shown} />
+        </div>
       ) : (
         <p className="mt-3 text-loss">
-          The gold price isn&apos;t available right now. Trying again every 30
+          This price isn&apos;t available right now. Trying again every 30
           seconds.
         </p>
       )}
@@ -158,7 +158,7 @@ export function GoldPriceCard({ initial }: { initial: GoldPrice | null }) {
         aria-label="Chart period"
         className="mt-4 grid grid-cols-7 gap-1 sm:flex sm:justify-end sm:gap-2"
       >
-        {RANGES.map((option) => (
+        {RANGE_OPTIONS.map((option) => (
           <button
             key={option}
             type="button"
@@ -179,36 +179,69 @@ export function GoldPriceCard({ initial }: { initial: GoldPrice | null }) {
   );
 }
 
+function PriceSummary({ data, failed }: { data: SpotPrice; failed: boolean }) {
+  const first = data.points[0];
+  const latest = data.points[data.points.length - 1];
+  const change = latest.price - first.price;
+  const live = data.live && !failed;
+
+  return (
+    <>
+      <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
+        Per troy ounce
+        <span
+          aria-hidden
+          className={cn("size-2 rounded-full", live ? "bg-gain" : "bg-ink-soft")}
+        />
+        {live
+          ? `Live, ${clock.format(latest.time)}`
+          : `${failed ? "Not updating" : "Market closed"}, last price ${dayMonth.format(latest.time)}, ${clock.format(latest.time)}`}
+      </p>
+      <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
+        <span className="text-3xl font-semibold">
+          {euro.format(latest.price)}
+        </span>
+        <span
+          className={cn("font-medium", change >= 0 ? "text-gain" : "text-loss")}
+        >
+          {signedEuro.format(change)} (
+          {signedPercent.format(change / first.price)})
+        </span>
+        <span className="text-sm text-ink-soft">
+          {RANGES[data.range].label}
+        </span>
+      </p>
+    </>
+  );
+}
+
 /** Round gridline values that enclose every price. */
-function priceTicks(points: GoldPoint[]) {
+function priceTicks(points: SpotPoint[]) {
   const prices = points.map(({ price }) => price);
   const min = Math.min(...prices);
   const max = Math.max(...prices);
-  const rough = Math.max((max - min) / 4, 1);
+  const rough = Math.max((max - min) / 4, 0.01);
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const step =
     [1, 2, 5, 10].map((n) => n * magnitude).find((n) => n >= rough) ?? rough;
 
-  const ticks = [Math.floor(min / step) * step];
-  while (ticks[ticks.length - 1] < max || ticks.length < 2) {
-    ticks.push(ticks[ticks.length - 1] + step);
-  }
-  return ticks;
+  const from = Math.floor(min / step);
+  const to = Math.max(Math.ceil(max / step), from + 1);
+  return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step);
 }
 
-function PriceChart({
-  range,
-  points,
-}: {
-  range: GoldRange;
-  points: GoldPoint[];
-}) {
+function PriceChart({ data }: { data: SpotPrice }) {
+  const { metal, range, points } = data;
   const [selected, setSelected] = useState<number | null>(null);
 
   const lastIndex = points.length - 1;
   const ticks = priceTicks(points);
   const bottom = ticks[0];
   const top = ticks[ticks.length - 1];
+  const tickFormat = new Intl.NumberFormat("en-IE", {
+    minimumFractionDigits: ticks[1] - ticks[0] < 0.99 ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
   // Percentages of the plot. Points are evenly spaced, so the hours when the
   // market is closed leave no gap.
   const x = (index: number) => (index / Math.max(lastIndex, 1)) * 100;
@@ -255,7 +288,7 @@ function PriceChart({
             className="absolute left-0 -translate-y-1/2"
             style={{ top: `${y(tick)}%` }}
           >
-            {wholeNumber.format(tick)}
+            {tickFormat.format(tick)}
           </span>
         ))}
       </div>
@@ -263,7 +296,7 @@ function PriceChart({
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Gold price history"
+        aria-label={`${METALS[metal].name} price history`}
         aria-valuemin={0}
         aria-valuemax={lastIndex}
         aria-valuenow={activeIndex ?? lastIndex}
@@ -291,16 +324,16 @@ function PriceChart({
           className="absolute inset-0 size-full overflow-visible"
         >
           <defs>
-            <linearGradient id="gold-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#dcb765" stopOpacity="0.7" />
-              <stop offset="1" stopColor="#dcb765" stopOpacity="0.04" />
+            <linearGradient id="spot-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={STYLES[metal].fill} stopOpacity="0.7" />
+              <stop offset="1" stopColor={STYLES[metal].fill} stopOpacity="0.04" />
             </linearGradient>
           </defs>
-          <path d={area} fill="url(#gold-fill)" />
+          <path d={area} fill="url(#spot-fill)" />
           <path
             d={line}
             fill="none"
-            stroke="#b08a3e"
+            stroke={STYLES[metal].line}
             strokeWidth="2"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"

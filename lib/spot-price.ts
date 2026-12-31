@@ -1,9 +1,11 @@
 import {
-  GOLD_RANGES,
-  type GoldPoint,
-  type GoldPrice,
-  type GoldRange,
-} from "./gold-ranges";
+  type Metal,
+  METALS,
+  type Range,
+  RANGES,
+  type SpotPoint,
+  type SpotPrice,
+} from "./spot";
 
 // The service behind the charts on tavex.bg.
 const TAVEX = "https://market-data.tavex.eu/v1";
@@ -14,8 +16,8 @@ type Candle = { close: number; endDateTime: string };
 type Quote = { mid: number; dateTime: string };
 
 const historyCache = new Map<
-  GoldRange,
-  { points: GoldPoint[]; fetchedAt: number }
+  `${Metal} ${Range}`,
+  { points: SpotPoint[]; fetchedAt: number }
 >();
 
 async function fetchTavex<T>(
@@ -32,20 +34,21 @@ async function fetchTavex<T>(
   return body.data ?? body;
 }
 
-async function getHistory(range: GoldRange): Promise<GoldPoint[]> {
+async function getHistory(metal: Metal, range: Range): Promise<SpotPoint[]> {
+  const key = `${metal} ${range}` as const;
   const now = Date.now();
-  const cached = historyCache.get(range);
+  const cached = historyCache.get(key);
   const maxAge = range === "24H" ? MINUTE : 10 * MINUTE;
   if (cached && now - cached.fetchedAt < maxAge) return cached.points;
 
-  const { days, interval } = GOLD_RANGES[range];
+  const { days, interval } = RANGES[range];
   // Look further back for 24H, so weekends still show the last trading day.
   const lookback = range === "24H" ? 5 : days;
   const isoSeconds = (time: number) =>
     new Date(time).toISOString().replace(/\.\d+Z$/, "Z");
 
   const candles = await fetchTavex<Candle[]>("chart-data/xignite-metals", {
-    symbol: "XAU",
+    symbol: METALS[metal].symbol,
     currency: "EUR",
     priceType: "Mid",
     from: isoSeconds(now - lookback * DAY),
@@ -61,23 +64,29 @@ async function getHistory(range: GoldRange): Promise<GoldPoint[]> {
     }));
 
   const last = points.at(-1);
-  if (!last) throw new Error(`Tavex returned no gold history for ${range}`);
+  if (!last) throw new Error(`Tavex returned no ${metal} history for ${range}`);
   const visible = points.filter(({ time }) => time >= last.time - days * DAY);
-  historyCache.set(range, { points: visible, fetchedAt: now });
+  historyCache.set(key, { points: visible, fetchedAt: now });
   return visible;
 }
 
-export async function getGoldPrice(range: GoldRange): Promise<GoldPrice> {
+export async function getSpotPrice(
+  metal: Metal,
+  range: Range,
+): Promise<SpotPrice> {
   const [history, quote] = await Promise.all([
-    getHistory(range),
-    fetchTavex<Quote>("spot-price/xignite-metals", { symbol: "XAUEUR" }),
+    getHistory(metal, range),
+    fetchTavex<Quote>("spot-price/xignite-metals", {
+      symbol: `${METALS[metal].symbol}EUR`,
+    }),
   ]);
   const time = Date.parse(quote.dateTime);
   if (!(quote.mid > 0) || Number.isNaN(time)) {
-    throw new Error("Tavex returned no gold spot price");
+    throw new Error(`Tavex returned no ${metal} spot price`);
   }
 
   return {
+    metal,
     range,
     points: [
       ...history.filter((point) => point.time < time),
