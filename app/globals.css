@@ -8,11 +8,12 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-hanken);
-  --font-display: var(--font-marcellus);
-  --color-lining-soft: #a9c0b4;
-  --color-gilt: #ecc873;
-  --color-gain: #a5e0b4;
-  --color-loss: #f5b09d;
+  --font-display: var(--font-cormorant);
+  --color-ink-soft: #6b6358;
+  --color-bronze: #7a5a17;
+  --color-hairline: #ece3d5;
+  --color-gain: #2f6b3f;
+  --color-loss: #a13a28;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -53,8 +54,8 @@
 
 :root {
   --radius: 0.625rem;
-  --background: #0e3228;
-  --foreground: #f4f1e6;
+  --background: #fbf7ef;
+  --foreground: #1b1915;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -129,97 +130,13 @@
   }
 }
 
-/* Struck metal: a hard-edged sheen over fine horizontal brushing. */
 @layer components {
-  .metal-gold {
-    --brush: rgb(110 70 0 / 0.09);
-    --sheen: linear-gradient(
-      105deg,
-      #b98a2f 0%,
-      #f3d88c 22%,
-      #d2a445 40%,
-      #fbeab5 58%,
-      #c6963a 78%,
-      #e9c877 100%
-    );
-    color: #4a3103;
+  .photo-panel {
+    background: linear-gradient(160deg, #f4f1ea 0%, #e8e3d8 55%, #f3f0e8 100%);
   }
 
-  .metal-silver {
-    --brush: rgb(30 45 60 / 0.07);
-    --sheen: linear-gradient(
-      105deg,
-      #98a2ab 0%,
-      #e9edf0 22%,
-      #b9c1c8 40%,
-      #fafbfc 58%,
-      #a9b2ba 78%,
-      #dbe0e4 100%
-    );
-    color: #27313a;
-  }
-
-  .metal-gold,
-  .metal-silver {
-    background-image:
-      repeating-linear-gradient(0deg, var(--brush) 0 1px, transparent 1px 3px),
-      var(--sheen);
-    font-family: var(--font-marcellus);
-    text-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
-  }
-
-  .ingot {
-    display: flex;
-    height: 6.5rem;
-    overflow: hidden;
-    border-radius: 6px;
-    box-shadow: 0 18px 30px -12px rgb(0 0 0 / 0.55);
-  }
-
-  .ingot > * {
-    display: flex;
-    flex-basis: 0;
-    align-items: center;
-    padding-inline: 1.25rem;
-    overflow: hidden;
-    font-size: 1.75rem;
-    box-shadow:
-      inset 0 2px 0 rgb(255 255 255 / 0.6),
-      inset 0 -4px 0 rgb(0 0 0 / 0.22);
-  }
-
-  .coin,
-  .bar {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    font-size: 0.8rem;
-    line-height: 1;
-    white-space: nowrap;
-  }
-
-  .coin {
-    width: 3.25rem;
-    height: 3.25rem;
-    border-radius: 50%;
-    box-shadow:
-      inset 0 0 0 2px rgb(255 255 255 / 0.55),
-      inset 0 0 0 4px rgb(39 49 58 / 0.28),
-      0 4px 8px rgb(0 0 0 / 0.4);
-  }
-
-  .coin + .coin {
-    margin-left: -1.5rem;
-  }
-
-  .bar {
-    width: 2.5rem;
-    height: 3.75rem;
-    margin-left: 0.375rem;
-    border-radius: 4px;
-    box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.6),
-      inset 0 0 0 4px rgb(74 49 3 / 0.16),
-      0 4px 8px rgb(0 0 0 / 0.4);
+  .photo {
+    height: auto;
+    filter: drop-shadow(0 10px 10px rgb(60 52 40 / 0.32));
   }
 }
