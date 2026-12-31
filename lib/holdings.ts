@@ -6,8 +6,11 @@ export type Holding = {
   metal: "gold" | "silver";
   weight: string;
   quantity: number;
-  /** Product photo in /public, on a transparent background. */
-  image: string;
+  /**
+   * Product photos in /public, trimmed to the piece on a transparent
+   * background. A piece with a back can be turned over on the page.
+   */
+  photos: { front: string; back?: string };
   /** Product page of this exact item at each dealer that trades it. */
   pages: Partial<Record<Dealer, string>>;
 };
@@ -22,7 +25,10 @@ export const HOLDINGS: Holding[] = [
     metal: "gold",
     weight: "10 g",
     quantity: 1,
-    image: "/pieces/kinebar10g.webp",
+    photos: {
+      front: "/pieces/kinebar10g-front.webp",
+      back: "/pieces/kinebar10g-back.webp",
+    },
     pages: {
       igold: "https://igold.bg/zlatno-kyulche-10-gr-argor-heraeus-kinebar",
       Tavex: "https://tavex.bg/en/gold/10-gram-argor-heraeus-gold-bar/",
@@ -34,7 +40,7 @@ export const HOLDINGS: Holding[] = [
     metal: "gold",
     weight: "1 g",
     quantity: 1,
-    image: "/pieces/tavex1g.webp",
+    photos: { front: "/pieces/tavex1g-front.webp" },
     pages: {
       Tavex: "https://tavex.bg/en/gold/1-gram-tavex-gold-bar/",
     },
@@ -45,7 +51,10 @@ export const HOLDINGS: Holding[] = [
     metal: "silver",
     weight: "1 oz",
     quantity: 2,
-    image: "/pieces/eagle.webp",
+    photos: {
+      front: "/pieces/eagle-front.webp",
+      back: "/pieces/eagle-back.webp",
+    },
     pages: {
       igold: "https://igold.bg/srebarna-moneta-1-oz-amerikanski-orel",
       Tavex: "https://tavex.bg/en/silver/1oz-american-eagle-silver-coin/",
@@ -57,7 +66,10 @@ export const HOLDINGS: Holding[] = [
     metal: "silver",
     weight: "1 oz",
     quantity: 2,
-    image: "/pieces/maple.webp",
+    photos: {
+      front: "/pieces/maple-front.webp",
+      back: "/pieces/maple-back.webp",
+    },
     pages: {
       igold: "https://igold.bg/srebarna-moneta-1-oz-klenov-list",
       Tavex: "https://tavex.bg/en/silver/1oz-canadian-maple-leaf-silver-coin/",
@@ -69,7 +81,10 @@ export const HOLDINGS: Holding[] = [
     metal: "silver",
     weight: "1 oz",
     quantity: 1,
-    image: "/pieces/britannia.webp",
+    photos: {
+      front: "/pieces/britannia-front.webp",
+      back: "/pieces/britannia-back.webp",
+    },
     pages: {
       igold: "https://igold.bg/1-oz-srebarna-moneta-britania",
       Tavex:
@@ -82,7 +97,10 @@ export const HOLDINGS: Holding[] = [
     metal: "silver",
     weight: "1 oz",
     quantity: 1,
-    image: "/pieces/kangaroo.webp",
+    photos: {
+      front: "/pieces/kangaroo-front.webp",
+      back: "/pieces/kangaroo-back.webp",
+    },
     pages: {
       igold: "https://igold.bg/srebarna-moneta-1-oz-kenguru",
       Tavex: "https://tavex.bg/en/silver/1oz-australian-kangaroo-silver-coin/",
@@ -94,7 +112,10 @@ export const HOLDINGS: Holding[] = [
     metal: "silver",
     weight: "1 oz",
     quantity: 1,
-    image: "/pieces/horse2026.webp",
+    photos: {
+      front: "/pieces/horse2026-front.webp",
+      back: "/pieces/horse2026-back.webp",
+    },
     pages: {
       igold: "https://igold.bg/srebarna-moneta-1-oz-lunar-kon-2026",
       Tavex:
@@ -107,7 +128,10 @@ export const HOLDINGS: Holding[] = [
     metal: "silver",
     weight: "1 oz",
     quantity: 1,
-    image: "/pieces/libertad.webp",
+    photos: {
+      front: "/pieces/libertad-front.webp",
+      back: "/pieces/libertad-back.webp",
+    },
     // Tavex has no page for this coin.
     pages: {
       igold: "https://igold.bg/srebarna-moneta-1-oz-meksikanski-libertad",

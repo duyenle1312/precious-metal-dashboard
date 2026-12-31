@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { connection } from "next/server";
+import { TurnablePiece } from "@/components/turnable-piece";
 import { HOLDINGS } from "@/lib/holdings";
 import { type ValuedHolding, valuePortfolio } from "@/lib/portfolio";
 import { getPrices } from "@/lib/prices";
@@ -22,9 +22,9 @@ const checkedAt = new Intl.DateTimeFormat("en-GB", {
 
 // The group photo at the top, left to right.
 const HERO_PIECES = [
-  { id: "eagle", className: "w-[36%]" },
-  { id: "kinebar10g", className: "z-10 -mx-[22%] w-[58%]" },
-  { id: "horse2026", className: "z-20 w-[36%]" },
+  { id: "eagle", className: "w-[28%]" },
+  { id: "kinebar10g", className: "z-10 -mx-[2%] w-[29%]" },
+  { id: "horse2026", className: "z-20 w-[28%]" },
 ];
 
 export default async function Dashboard() {
@@ -57,15 +57,18 @@ export default async function Dashboard() {
             </p>
           )}
         </div>
-        <div
-          className="photo-panel flex h-72 items-center justify-center rounded-3xl sm:h-96"
-          aria-hidden="true"
-        >
+        <div className="photo-panel flex h-72 items-center justify-center rounded-3xl sm:h-96">
           {HERO_PIECES.map(({ id, className }) => {
             const piece = HOLDINGS.find((holding) => holding.id === id);
             return (
               piece && (
-                <Photo key={id} src={piece.image} preload className={className} />
+                <TurnablePiece
+                  key={id}
+                  piece={piece}
+                  preload
+                  pieceClassName="w-full"
+                  className={className}
+                />
               )
             );
           })}
@@ -80,33 +83,11 @@ export default async function Dashboard() {
       />
 
       <footer className="mt-14 border-t border-hairline pt-6 text-sm text-ink-soft">
-        Each piece shows the highest price a dealer will pay you for it. Checked{" "}
+        Drag a piece to turn it, or click to flip it over. Each one shows the
+        highest price a dealer will pay you for it. Checked{" "}
         {checkedAt.format(updatedAt)}. Photos from igold and Tavex.
       </footer>
     </main>
-  );
-}
-
-function Photo({
-  src,
-  alt = "",
-  className = "",
-  preload = false,
-}: {
-  src: string;
-  alt?: string;
-  className?: string;
-  preload?: boolean;
-}) {
-  return (
-    <Image
-      src={src}
-      alt={alt}
-      width={500}
-      height={500}
-      preload={preload}
-      className={`photo ${className}`}
-    />
   );
 }
 
@@ -142,14 +123,11 @@ function HoldingCard({ item }: { item: ValuedHolding }) {
   return (
     <li className="rounded-2xl border border-hairline bg-white p-4 shadow-[0_10px_28px_-18px_rgb(60_52_40/0.35)]">
       <div className="photo-panel flex h-60 items-center justify-center rounded-xl">
-        {Array.from({ length: quantity }, (_, i) => (
-          <Photo
-            key={i}
-            src={item.image}
-            alt={i === 0 ? `${item.name}, ${item.weight}` : ""}
-            className={i > 0 ? "h-48 w-48 -ml-28" : "h-48 w-48"}
-          />
-        ))}
+        <TurnablePiece
+          piece={item}
+          quantity={quantity}
+          pieceClassName={item.metal === "gold" ? "h-44" : "h-40 w-40"}
+        />
       </div>
       <div className="mt-4 flex items-baseline justify-between gap-3">
         <h3 className="font-display text-2xl leading-tight font-semibold lining-nums">
