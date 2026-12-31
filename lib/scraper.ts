@@ -41,13 +41,6 @@ const READERS: Record<Dealer, PageReader> = {
     const title = $("h1").first().text().replace(/\s+/g, " ").trim();
     return title ? priceAfter(visibleText($), `${title} We buy`) : 0;
   },
-
-  // topgold.bg shows a maintenance page as of Dec 2026, so its label could not
-  // be checked. This is the last selector known to work.
-  TopGold: ($) =>
-    parsePrice(
-      $(".dynamic-price-buy-869").first().text().replace(/[^\d.,]/g, ""),
-    ),
 };
 
 async function fetchOffer(dealer: Dealer, url: string): Promise<Offer | null> {

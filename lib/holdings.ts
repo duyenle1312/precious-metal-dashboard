@@ -1,4 +1,4 @@
-export type Dealer = "igold" | "Tavex" | "TopGold";
+export type Dealer = "igold" | "Tavex";
 
 export type Holding = {
   id: string;
@@ -23,8 +23,6 @@ export const HOLDINGS: Holding[] = [
     pages: {
       igold: "https://igold.bg/zlatno-kyulche-10-gr-argor-heraeus-kinebar",
       Tavex: "https://tavex.bg/en/gold/10-gram-argor-heraeus-gold-bar/",
-      TopGold:
-        "https://topgold.bg/product/10-grama-zlatno-kyulche-argor-heraeus-kinebar/",
     },
   },
   {
