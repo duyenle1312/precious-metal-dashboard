@@ -1,5 +1,7 @@
 import { connection } from "next/server";
+import { GoldPriceCard } from "@/components/gold-price-card";
 import { TurnablePiece } from "@/components/turnable-piece";
+import { getGoldPrice } from "@/lib/gold-price";
 import { type ValuedHolding, valuePortfolio } from "@/lib/portfolio";
 import { getPrices } from "@/lib/prices";
 
@@ -21,33 +23,49 @@ const checkedAt = new Intl.DateTimeFormat("en-GB", {
 
 export default async function Dashboard() {
   await connection(); // Always render with live prices, never at build time.
-  const { offers, updatedAt } = await getPrices();
+  const [{ offers, updatedAt }, goldPrice] = await Promise.all([
+    getPrices(),
+    getGoldPrice("24H").catch((error) => {
+      console.warn("[gold] Price unavailable", error);
+      return null;
+    }),
+  ]);
   const { gold, silver, total, cost, gain, missing } = valuePortfolio(offers);
 
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-10 sm:py-14">
-      <header>
-        <h1 className="text-lg text-ink-soft">
-          If you sold everything today
-        </h1>
-        <p className="mt-1 font-display text-7xl leading-none font-medium lining-nums lg:text-8xl">
-          {euro.format(total)}
-        </p>
-        {missing.length > 0 ? (
-          <p className="mt-5 max-w-prose text-loss">
-            No dealer is quoting a price for {missing.join(", ")}, so this
-            total is incomplete. Reload to try again.
+      <header className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-lg text-ink-soft">
+            If you sold everything today
+          </h1>
+          <p className="mt-1 font-display text-7xl leading-none font-medium lining-nums lg:text-8xl">
+            {euro.format(total)}
           </p>
-        ) : (
-          <p className="mt-5 text-lg">
-            <span className={gain >= 0 ? "text-gain" : "text-loss"}>
-              {euro.format(Math.abs(gain))} {gain >= 0 ? "more" : "less"} (
-              {percent.format(Math.abs(gain) / cost)})
-            </span>{" "}
-            than the {euro.format(cost)} you paid
-          </p>
-        )}
+          {missing.length > 0 ? (
+            <p className="mt-5 max-w-prose text-loss">
+              No dealer is quoting a price for {missing.join(", ")}, so this
+              total is incomplete. Reload to try again.
+            </p>
+          ) : (
+            <p className="mt-5 text-lg">
+              <span className={gain >= 0 ? "text-gain" : "text-loss"}>
+                {euro.format(Math.abs(gain))} {gain >= 0 ? "more" : "less"} (
+                {percent.format(Math.abs(gain) / cost)})
+              </span>{" "}
+              than the {euro.format(cost)} you paid
+            </p>
+          )}
+        </div>
+        <dl className="flex flex-wrap gap-x-12 gap-y-4 lg:flex-col lg:text-right">
+          <MetalTotal label="Total gold value" value={gold.value} />
+          <MetalTotal label="Total silver value" value={silver.value} />
+        </dl>
       </header>
+
+      <div className="mt-10">
+        <GoldPriceCard initial={goldPrice} />
+      </div>
 
       <MetalSection title="Gold" {...gold} columns="sm:grid-cols-2" />
       <MetalSection
@@ -59,9 +77,21 @@ export default async function Dashboard() {
       <footer className="mt-14 border-t border-hairline pt-6 text-sm text-ink-soft">
         Drag a piece to turn it, or click to flip it over. Each one shows the
         highest price a dealer will pay you for it. Checked{" "}
-        {checkedAt.format(updatedAt)}. Photos from igold and Tavex.
+        {checkedAt.format(updatedAt)}. Live gold price
+        from Tavex. Photos from igold and Tavex.
       </footer>
     </main>
+  );
+}
+
+function MetalTotal({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <dt className="text-ink-soft">{label}</dt>
+      <dd className="font-display text-4xl font-medium lining-nums">
+        {euro.format(value)}
+      </dd>
+    </div>
   );
 }
 
