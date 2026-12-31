@@ -10,19 +10,15 @@ const EDGE_LAYERS = [-3, -2, -1, 0, 1, 2, 3];
 type Props = {
   piece: Pick<Holding, "name" | "weight" | "metal" | "photos">;
   quantity?: number;
-  preload?: boolean;
   /** Size of one piece. */
   pieceClassName: string;
-  className?: string;
 };
 
 /** A product photo you can drag to turn, or click to flip to the other side. */
 export function TurnablePiece({
   piece,
   quantity = 1,
-  preload = false,
   pieceClassName,
-  className = "",
 }: Props) {
   const { front, back } = piece.photos;
   const [angle, setAngle] = useState(0);
@@ -74,7 +70,6 @@ export function TurnablePiece({
         alt={back || i > 0 ? "" : label}
         width={400}
         height={400}
-        preload={preload}
         draggable={false}
         className="piece-front"
       />
@@ -92,7 +87,7 @@ export function TurnablePiece({
     </span>
   ));
 
-  const layout = `piece-shadow flex items-center justify-center ${className}`;
+  const layout = "piece-shadow flex items-center justify-center";
   if (!back) return <div className={layout}>{pieces}</div>;
 
   return (

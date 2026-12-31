@@ -1,6 +1,5 @@
 import { connection } from "next/server";
 import { TurnablePiece } from "@/components/turnable-piece";
-import { HOLDINGS } from "@/lib/holdings";
 import { type ValuedHolding, valuePortfolio } from "@/lib/portfolio";
 import { getPrices } from "@/lib/prices";
 
@@ -20,13 +19,6 @@ const checkedAt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Sofia",
 });
 
-// The group photo at the top, left to right.
-const HERO_PIECES = [
-  { id: "eagle", className: "w-[28%]" },
-  { id: "kinebar10g", className: "z-10 -mx-[2%] w-[29%]" },
-  { id: "horse2026", className: "z-20 w-[28%]" },
-];
-
 export default async function Dashboard() {
   await connection(); // Always render with live prices, never at build time.
   const { offers, updatedAt } = await getPrices();
@@ -34,45 +26,27 @@ export default async function Dashboard() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-10 sm:py-14">
-      <header className="grid items-center gap-8 md:grid-cols-[1fr_1.15fr] md:gap-12">
-        <div>
-          <h1 className="text-lg text-ink-soft">
-            If you sold everything today
-          </h1>
-          <p className="mt-1 font-display text-7xl leading-none font-medium lining-nums lg:text-8xl">
-            {euro.format(total)}
+      <header>
+        <h1 className="text-lg text-ink-soft">
+          If you sold everything today
+        </h1>
+        <p className="mt-1 font-display text-7xl leading-none font-medium lining-nums lg:text-8xl">
+          {euro.format(total)}
+        </p>
+        {missing.length > 0 ? (
+          <p className="mt-5 max-w-prose text-loss">
+            No dealer is quoting a price for {missing.join(", ")}, so this
+            total is incomplete. Reload to try again.
           </p>
-          {missing.length > 0 ? (
-            <p className="mt-5 max-w-prose text-loss">
-              No dealer is quoting a price for {missing.join(", ")}, so this
-              total is incomplete. Reload to try again.
-            </p>
-          ) : (
-            <p className="mt-5 text-lg">
-              <span className={gain >= 0 ? "text-gain" : "text-loss"}>
-                {euro.format(Math.abs(gain))} {gain >= 0 ? "more" : "less"} (
-                {percent.format(Math.abs(gain) / cost)})
-              </span>{" "}
-              than the {euro.format(cost)} you paid
-            </p>
-          )}
-        </div>
-        <div className="photo-panel flex h-72 items-center justify-center rounded-3xl sm:h-96">
-          {HERO_PIECES.map(({ id, className }) => {
-            const piece = HOLDINGS.find((holding) => holding.id === id);
-            return (
-              piece && (
-                <TurnablePiece
-                  key={id}
-                  piece={piece}
-                  preload
-                  pieceClassName="w-full"
-                  className={className}
-                />
-              )
-            );
-          })}
-        </div>
+        ) : (
+          <p className="mt-5 text-lg">
+            <span className={gain >= 0 ? "text-gain" : "text-loss"}>
+              {euro.format(Math.abs(gain))} {gain >= 0 ? "more" : "less"} (
+              {percent.format(Math.abs(gain) / cost)})
+            </span>{" "}
+            than the {euro.format(cost)} you paid
+          </p>
+        )}
       </header>
 
       <MetalSection title="Gold" {...gold} columns="sm:grid-cols-2" />
